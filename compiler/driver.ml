@@ -425,10 +425,10 @@ module Commands = struct
 
   let get_output_format options output_file =
     let output_file = Option.map options.Global.path_rewrite output_file in
-    fun ?ext f ->
+    fun ?ext ?suffix f ->
       let output_file, with_output =
         File.get_main_out_formatter ~source_file:options.Global.input_src
-          ~output_file ?ext ()
+          ~output_file ?ext ?suffix ()
       in
       Message.debug "Writing to %a" File.format
         (Option.value ~default:"stdout" output_file);
@@ -1036,6 +1036,104 @@ module Commands = struct
         $ Cli.Flags.autotest
         $ Cli.Flags.closure_conversion)
 
+  let jsoo
+      options
+      includes
+      stdlib
+      output
+      optimize
+      check_invariants
+      autotest
+      closure_conversion =
+    let options =
+      if closure_conversion then disable_trace options else options
+    in
+    let prg, type_ordering, _ =
+      Passes.lcalc options ~includes ~stdlib ~optimize ~check_invariants
+        ~autotest ~typed:Expr.typed ~closure_conversion ~keep_special_ops:true
+        ~monomorphize_types:false ~split_threshold:None
+        ~renaming:(Some Lcalc.To_ocaml.renaming)
+        ~lift_pos:(Some Lcalc.To_ocaml.op_needs_pos)
+    in
+    if options.Global.gen_external then
+      get_output_format options output ~ext:"js"
+      @@ fun _output_file fmt ->
+      let module_name =
+        match prg.module_name with
+        | None -> ""
+        | Some (name, _) -> ModuleName.to_string name
+      in
+      Lcalc.Js_interface.format_js_template fmt module_name prg
+    else (
+      Message.debug "Compiling program to generate Js_of_ocaml interface...";
+      get_output_format options output ~ext:"ml" ~suffix:"_jsoo"
+      @@ fun output_file fmt ->
+      let hashf = Hash.finalise ~monomorphize_types:false in
+      Lcalc.To_jsoo_interface.format_program output_file fmt prg ~hashf
+        type_ordering)
+
+  let jsoo_cmd =
+    Cmd.v
+      (Cmd.info "jsoo" ~man:Cli.man_base
+         ~doc:
+           "Generates a Js_of_ocaml interface to use Catala program in \
+            javascript. With $(b,--gen-external), generates a javascript \
+            template for the external module instead.")
+      Term.(
+        const jsoo
+        $ Cli.Flags.Global.options
+        $ Cli.Flags.include_dirs
+        $ Cli.Flags.stdlib_dir
+        $ Cli.Flags.output
+        $ Cli.Flags.optimize
+        $ Cli.Flags.check_invariants
+        $ Cli.Flags.autotest
+        $ Cli.Flags.closure_conversion)
+
+  let binding_jsoo
+      _options
+      includes
+      stdlib
+      output
+      optimize
+      check_invariants
+      autotest
+      closure_conversion =
+    let options = Global.enforce_options ~gen_external:true () in
+    let options =
+      if closure_conversion then disable_trace options else options
+    in
+    let prg, type_ordering, _ =
+      Passes.lcalc options ~includes ~stdlib ~optimize ~check_invariants
+        ~autotest ~typed:Expr.typed ~closure_conversion ~keep_special_ops:true
+        ~monomorphize_types:false ~split_threshold:None
+        ~renaming:(Some Lcalc.To_ocaml.renaming)
+        ~lift_pos:(Some Lcalc.To_ocaml.op_needs_pos)
+    in
+    Message.debug "Compiling program to generate Js_of_ocaml bindings...";
+    get_output_format options output ~ext:"ml"
+    @@ fun output_file fmt ->
+    let hashf = Hash.finalise ~monomorphize_types:false in
+    Lcalc.Binding_jsoo.format_program output_file fmt prg ~hashf type_ordering
+
+  let binding_jsoo_cmd =
+    Cmd.v
+      (Cmd.info "binding-jsoo" ~man:Cli.man_base
+         ~doc:
+           "Generates an OCaml implementation of an external Catala module \
+            that forwards to its javascript implementation, through \
+            Js_of_ocaml.")
+      Term.(
+        const binding_jsoo
+        $ Cli.Flags.Global.options
+        $ Cli.Flags.include_dirs
+        $ Cli.Flags.stdlib_dir
+        $ Cli.Flags.output
+        $ Cli.Flags.optimize
+        $ Cli.Flags.check_invariants
+        $ Cli.Flags.autotest
+        $ Cli.Flags.closure_conversion)
+
   let scalc
       options
       includes
@@ -1404,6 +1502,8 @@ module Commands = struct
       interpret_cmd;
       typecheck_cmd;
       ocaml_cmd;
+      jsoo_cmd;
+      binding_jsoo_cmd;
       python_cmd;
       java_cmd;
       c_cmd;

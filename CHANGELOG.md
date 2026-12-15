@@ -3,6 +3,8 @@
 One line per change, be concise and explicit. Document only external changes
 in behavior visible for the end-users of the tooling.
 
+* [#994](https://github.com/CatalaLang/catala/pull/994) Javascript backend is
+  available using js_of_ocaml
 * [#1179](https://github.com/CatalaLang/catala/pull/1179) **Breaking:** `List.sequence of begin, end` now includes `end`, as
   documented: `sequence of 3, 6 = [ 3; 4; 5; 6 ]`.
 * [#1177](https://github.com/CatalaLang/catala/pull/1177) Fixes a

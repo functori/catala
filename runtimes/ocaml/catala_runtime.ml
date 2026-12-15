@@ -65,6 +65,18 @@ let error_to_string = function
   | DateError s -> Printf.sprintf "DateError(%S)" s
   | Impossible -> "Impossible"
 
+let error_of_string = function
+  | "AssertionFailed" -> AssertionFailed
+  | "NoValue" -> NoValue
+  | "Conflict" -> Conflict
+  | "DivisionByZero" -> DivisionByZero
+  | "ListEmpty" -> ListEmpty
+  | "NotSameLength" -> NotSameLength
+  | "UncomparableValues" -> UncomparableValues
+  | s -> (
+    try Scanf.sscanf s "DateError(%S)%!" (fun s -> DateError s)
+    with Scanf.Scan_failure _ | Failure _ | End_of_file -> Impossible)
+
 let error_message = function
   | AssertionFailed -> "an assertion doesn't hold"
   | NoValue -> "no applicable rule to define this variable in this situation"
@@ -1189,9 +1201,9 @@ let check_module m h =
 let lookup_value qid =
   try Hashtbl.find values_table qid
   with Not_found ->
-    failwith ("Could not resolve reference to " ^ fst qid ^ "." ^ snd qid)
+    failwith ("Could not resolve reference value to " ^ fst qid ^ "." ^ snd qid)
 
 let lookup_type qid =
   try Hashtbl.find types_table qid
   with Not_found ->
-    failwith ("Could not resolve reference to " ^ fst qid ^ "." ^ snd qid)
+    failwith ("Could not resolve reference type to " ^ fst qid ^ "." ^ snd qid)
