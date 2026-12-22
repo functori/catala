@@ -425,7 +425,33 @@ module Commands = struct
 
   let get_output_format options output_file =
     let output_file = Option.map options.Global.path_rewrite output_file in
-    fun ?ext ?suffix f ->
+    fun ?ext ?suffix ?remove_output_suffix ?output_basename f ->
+      let output_file =
+        match output_file, remove_output_suffix with
+        | Some file, Some remove when file <> "-" ->
+          let base = File.remove_extension file in
+          let base =
+            if String.ends_with ~suffix:remove base then
+              String.sub base 0 (String.length base - String.length remove)
+            else base
+          in
+          Some File.(base -.- Option.value ~default:"" ext)
+        | _ -> output_file
+      in
+      let with_basename name file =
+        let base = File.basename file in
+        String.sub file 0 (String.length file - String.length base)
+        ^ File.(name -.- Option.value ~default:"" ext)
+      in
+      let output_file =
+        match output_basename, output_file, ext with
+        | None, _, _ | Some _, Some "-", _ | Some _, None, None -> output_file
+        | Some name, Some file, _ -> Some (with_basename name file)
+        | Some name, None, Some _ ->
+          Some
+            (with_basename name
+               (Global.input_src_file options.Global.input_src))
+      in
       let output_file, with_output =
         File.get_main_out_formatter ~source_file:options.Global.input_src
           ~output_file ?ext ?suffix ()
@@ -1066,11 +1092,19 @@ module Commands = struct
       Lcalc.Js_interface.format_js_template fmt module_name prg
     else (
       Message.debug "Compiling program to generate Js_of_ocaml interface...";
-      get_output_format options output ~ext:"ml" ~suffix:"_jsoo"
+      (get_output_format options output ~ext:"ml" ~suffix:"_jsoo"
       @@ fun output_file fmt ->
       let hashf = Hash.finalise ~monomorphize_types:false in
       Lcalc.To_jsoo_interface.format_program output_file fmt prg ~hashf
-        type_ordering)
+        type_ordering);
+      if output <> Some (Global.raw_file "-") then
+        get_output_format options output ~ext:"d.ts"
+          ~remove_output_suffix:"_jsoo"
+          ?output_basename:
+            (Option.map (fun (m, _) -> ModuleName.to_string m) prg.module_name)
+        @@ fun output_file fmt ->
+        Lcalc.To_typescript_definition.format_program output_file fmt prg
+          type_ordering)
 
   let jsoo_cmd =
     Cmd.v
