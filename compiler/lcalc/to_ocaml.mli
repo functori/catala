@@ -22,6 +22,7 @@ val op_needs_pos : 'a operator -> naked_typ -> bool
 (* Exposed for testing. Filename escaped so Windows backslashes survive the OCaml string literal. *)
 val format_pos : Format.formatter -> Pos.t -> unit
 val renaming : Renaming.t
+val ocaml_keywords : string list
 
 (** Formats a lambda calculus program into a valid OCaml program *)
 
@@ -36,11 +37,15 @@ val format_struct_field_name :
   Format.formatter -> StructName.t option * StructField.t -> unit
 
 val format_to_module_name :
-  Format.formatter -> [< `Ename of EnumName.t | `Sname of StructName.t ] -> unit
+  Format.formatter ->
+  [< `Ename of EnumName.t | `Sname of StructName.t | `Aname of AbstractType.t ] ->
+  unit
 (* * val format_lit : Format.formatter -> lit Mark.pos -> unit * val
    format_uid_list : Format.formatter -> Uid.MarkedString.info list -> unit *)
 
 val format_var : Format.formatter -> 'm Var.t -> unit
+val format_typ : Format.formatter -> typ -> unit
+val format_embedding : Format.formatter -> typ -> unit
 
 val format_program :
   File.t option ->

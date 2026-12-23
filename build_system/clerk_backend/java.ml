@@ -41,6 +41,9 @@ module Spec : Sig.Spec = struct
   let obj_extension = "class"
   let all_obj_extensions = ["class"]
   let stdlib_subdir = "catala" / "stdlib"
+  let opt_in = false
+  let external_copy = Common.external_copy ~name ~stdlib_subdir ~src_extensions
+  let missing_externals = Common.missing_externals ~name ~src_extensions
 
   let m2_repo_dir () =
     match Sys.getenv_opt "M2_REPO" with

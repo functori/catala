@@ -32,6 +32,9 @@ module Spec : Sig.Spec = struct
   let obj_extension = "py"
   let all_obj_extensions = ["py"]
   let stdlib_subdir = ""
+  let opt_in = false
+  let external_copy = Common.external_copy ~name ~stdlib_subdir ~src_extensions
+  let missing_externals = Common.missing_externals ~name ~src_extensions
 
   let var_defs
       ~config

@@ -20,11 +20,18 @@ open Otoml
 type backend = ..
 
 let registered_backends = ref []
+let opt_in_backends = ref []
 
-let register_backend ~name backend =
-  registered_backends := (name, backend) :: !registered_backends
+let register_backend ~name ~opt_in backend =
+  registered_backends := (name, backend) :: !registered_backends;
+  if opt_in then opt_in_backends := backend :: !opt_in_backends
 
 let registered_backends () = !registered_backends
+
+let default_backends () =
+  List.filter
+    (fun (_, bk) -> not (List.mem bk !opt_in_backends))
+    (registered_backends ())
 
 let backend_name bk =
   let name, _ = List.find (fun (_, bk1) -> bk = bk1) (registered_backends ()) in
@@ -210,8 +217,7 @@ let target_encoding () =
        (req_field ~name:"name" @@ string)
        (req_field ~name:"modules" @@ list string)
        (dft_field ~name:"tests" ~default:[] @@ list string)
-       (dft_field ~name:"backends"
-          ~default:(registered_backends () |> List.map snd)
+       (dft_field ~name:"backends" ~default:(default_backends () |> List.map snd)
        @@ list (union (string_cases (registered_backends ()))))
        (dft_field ~name:"dependencies" ~default:[] @@ list string)
 

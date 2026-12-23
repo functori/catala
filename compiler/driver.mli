@@ -107,6 +107,9 @@ module Commands : sig
     Global.options ->
     Global.raw_file option ->
     ?ext:string ->
+    ?suffix:string ->
+    ?remove_output_suffix:string ->
+    ?output_basename:string ->
     (string option -> Format.formatter -> 'a) ->
     'a
 

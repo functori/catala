@@ -518,6 +518,7 @@ let summary ~build_dir ?(backend_tests = []) tests =
             | `C -> "C"
             | `Python -> "Python"
             | `Java -> "Java"
+            | `Jsoo -> "JavaScript"
           in
           String.Map.update bk
             (fun r ->
