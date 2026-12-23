@@ -24,11 +24,12 @@ type t = (module Sig.S)
 let backends : (Clerk_config.backend, t) Hashtbl.t = Hashtbl.create 7
 
 let register (module B : S) =
-  Clerk_config.register_backend ~name:B.name B.config_backend;
+  Clerk_config.register_backend ~name:B.name ~opt_in:B.opt_in B.config_backend;
   Hashtbl.add backends B.config_backend (module B)
 
 let get bk = Hashtbl.find backends bk
 let all () = Hashtbl.to_seq_values backends |> List.of_seq
+let defaults () = List.filter (fun (module B : S) -> not B.opt_in) (all ())
 let name (module B : S) = B.name
 let id (module B : S) = B.config_backend
 
@@ -60,6 +61,30 @@ let extern_src ~filename ~name:backend ~ext ~missing =
     with
     | Some f -> f, missing
     | None -> f, f :: missing)
+
+let missing_externals ~name ~src_extensions filename =
+  List.fold_right
+    (fun ext missing -> snd (extern_src ~filename ~name ~ext ~missing))
+    src_extensions []
+
+let external_output ~name ~stdlib_subdir item ext =
+  if item.Scan.is_stdlib then
+    (!Var.tdir / name / stdlib_subdir / !Var.dst) -.- ext
+  else (!Var.tdir / name / !Var.dst) -.- ext
+
+(* Note: `missing` is ignored here, because we can't trigger an error on a
+   backend that may not be enabled for the given item. A second check is done at
+   the end of Clerk_rules.run_ninja once we have the info *)
+let external_copy ~name ~stdlib_subdir ~src_extensions item =
+  let catala_src = Nj.Expr.Word (!Var.tdir / !Var.src) in
+  List.to_seq src_extensions
+  |> Seq.map (fun ext ->
+      let src, _missing =
+        extern_src ~filename:item.Scan.file_name ~name ~ext ~missing:[]
+      in
+      Ninja_utils.build "copy" ~implicit_in:[catala_src]
+        ~inputs:[Nj.Expr.Word src]
+        ~outputs:[Word (external_output ~name ~stdlib_subdir item ext)])
 
 let target ?name:backend (* ?(is_stdlib=false)  *) ext =
   let ext =
@@ -167,31 +192,6 @@ module Make_backend (A : Sig.Spec) : Sig.S = struct
     let runtime_targets ~only_source =
       if only_source then ["@" ^ name ^ "/runtime/src"]
       else ["@" ^ name ^ "/runtime/obj"]
-
-    let external_copy item =
-      let catala_src = Nj.Expr.Word (!Var.tdir / !Var.src) in
-      let srcs, _missing =
-        (* Note: `missing` is ignored here, because we can't trigger an error on
-           a backend that may not be enabled for the given item. A second check
-           is done at the end of Clerk_rules.run_ninja once we have the info *)
-        List.fold_right
-          (fun ext (srcs, missing) ->
-            let src, missing =
-              extern_src ~filename:item.Scan.file_name ~name ~ext ~missing
-            in
-            Seq.cons (Nj.Expr.Word src, ext) srcs, missing)
-          src_extensions (Seq.empty, [])
-      in
-      Seq.map
-        (fun (src, ext) ->
-          let output =
-            if item.is_stdlib then
-              (!Var.tdir / name / stdlib_subdir / !Var.dst) -.- ext
-            else (!Var.tdir / name / !Var.dst) -.- ext
-          in
-          Ninja_utils.build "copy" ~implicit_in:[catala_src] ~inputs:[src]
-            ~outputs:[Word output])
-        srcs
   end
 
   let () = register (module Backend)

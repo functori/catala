@@ -146,7 +146,7 @@ let runtest_out =
         ~doc:"Write the test outcome to file $(b,OUTFILE) instead of stdout.")
 
 (* Todo: this should be extensible with the registration of new backends *)
-type backend = [ `C | `Interpret | `OCaml | `Python | `Java ]
+type backend = [ `C | `Interpret | `OCaml | `Python | `Java | `Jsoo ]
 
 let backend_name = function
   | `Interpret -> "interpret"
@@ -154,13 +154,14 @@ let backend_name = function
   | `C -> "c"
   | `Python -> "python"
   | `Java -> "java"
+  | `Jsoo -> "jsoo"
 
 let all_backends = [`C; `Interpret; `OCaml; `Python; `Java]
 
 let backends =
   let bklist =
     let names =
-      List.map (fun bk -> backend_name bk, [bk]) all_backends
+      List.map (fun bk -> backend_name bk, [bk]) (all_backends @ [`Jsoo])
       @ ["all", all_backends]
     in
     Cli.enum_list names
@@ -172,9 +173,10 @@ let backends =
       & info ["backend"; "b"] ~docv:"BACKEND"
           ~doc:
             "Run the program using the given backend. $(docv) must be one of \
-             $(b,interpret), $(b,ocaml), $(b,c), $(b,python), $(b,java) or \
-             $(b,all). When set to $(b,all), all supported backends will be \
-             tested.")
+             $(b,interpret), $(b,ocaml), $(b,c), $(b,python), $(b,java), \
+             $(b,jsoo) or $(b,all). When set to $(b,all), all supported \
+             backends will be tested, except $(b,jsoo) which only supports \
+             $(b,clerk build).")
   in
   Term.(const List.flatten $ arg)
 

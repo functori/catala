@@ -742,17 +742,9 @@ let run_ninja
                 List.fold_left
                   (fun (missing_bk, missing) (module Bk : Clerk_backend.S) ->
                     if List.mem Bk.T supported then
-                      List.fold_right
-                        (fun ext (missing_bk, missing) ->
-                          let _, missing1 =
-                            Clerk_backend.extern_src
-                              ~filename:m.item.Scan.file_name ~name:Bk.name ~ext
-                              ~missing
-                          in
-                          ( (if missing = missing1 then missing_bk
-                             else Some Bk.name),
-                            missing1 ))
-                        Bk.src_extensions (missing_bk, missing)
+                      match Bk.missing_externals m.item.Scan.file_name with
+                      | [] -> missing_bk, missing
+                      | bk_missing -> Some Bk.name, bk_missing @ missing
                     else missing_bk, missing)
                   (None, []) enabled_backends
               in

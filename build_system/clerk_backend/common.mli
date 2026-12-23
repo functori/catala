@@ -33,6 +33,23 @@ val extern_src :
 (** The [missing] argument is simply an accumulator, returned as snd with any
     missing files added *)
 
+val missing_externals :
+  name:string -> src_extensions:string list -> string -> string list
+
+val external_output :
+  name:string ->
+  stdlib_subdir:string ->
+  Clerk_utils.Scan.item ->
+  string ->
+  string
+
+val external_copy :
+  name:string ->
+  stdlib_subdir:string ->
+  src_extensions:string list ->
+  Clerk_utils.Scan.item ->
+  Ninja_utils.def Seq.t
+
 (** We use 3 types of pseudo-targets for compiled objets. The <modname> below is
     the normalised module name (using String.to_id)
     - \@catala-obj/<modname> ([catala_obj_target]) is what is needed for Catala
@@ -81,5 +98,6 @@ module Make_backend : functor (A : Sig.Spec) -> Sig.S
 val register : t -> unit
 val get : Clerk_config.backend -> t
 val all : unit -> t list
+val defaults : unit -> t list
 val name : t -> string
 val id : t -> Clerk_config.backend

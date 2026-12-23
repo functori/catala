@@ -82,6 +82,7 @@ let backend_to_config = function
   | `C -> Clerk_backend.C.T
   | `Python -> Clerk_backend.Python.T
   | `Java -> Clerk_backend.Java.T
+  | `Jsoo -> Clerk_backend.Jsoo.T
 
 let backends_to_config bks =
   List.sort_uniq Stdlib.compare (List.map backend_to_config bks)
@@ -119,7 +120,7 @@ let linking_command ~build_dir ~backend ~info item target =
     in
     Var.expr_to_list ~var_bindings
       (List.map (fun w -> Nj.Expr.Word w) rule.Config.commandline)
-  | (`OCaml | `Python | `C | `Java) as bk ->
+  | (`OCaml | `Python | `C | `Java | `Jsoo) as bk ->
     let module B = (val Clerk_backend.get (backend_to_config bk)) in
     B.linking_command ~build_dir ~var_bindings link_deps item target
 
@@ -198,6 +199,7 @@ let config_backend = function
   | Clerk_backend.C.T -> `C
   | Clerk_backend.Python.T -> `Python
   | Clerk_backend.Java.T -> `Java
+  | Clerk_backend.Jsoo.T -> `Jsoo
   | _ -> invalid_arg __FUNCTION__
 
 let obj_target ~build_dir:_ ~backend item =
@@ -221,6 +223,7 @@ let make_target ~build_dir ~backend ?(main_exec = false) ?force_ext item =
     | `Java when item.is_stdlib ->
       (dir / "java" / "catala" / "stdlib" / base) -.- "class"
     | `Java -> (dir / "java" / base) -.- "class"
+    | `Jsoo -> (dir / "jsoo" / base) -.- "ml"
     | `Custom rule ->
       (dir / rule_subdir rule / base) -.- List.hd rule.Config.in_exts
   in
@@ -233,7 +236,7 @@ let make_target ~build_dir ~backend ?(main_exec = false) ?force_ext item =
 
 let target_backends targets =
   let open Clerk_config in
-  if targets = [] then Clerk_backend.all ()
+  if targets = [] then Clerk_backend.defaults ()
   else
     List.concat_map (fun target -> target.backends) targets
     |> normalize_backends
@@ -612,7 +615,7 @@ let ninja_run_targets
     items
     info
     { clerk_targets; modules; directories; source_files; direct_targets } :
-    (Scan.item * [< `Interpret | `OCaml | `C | `Python | `Java ]) list
+    (Scan.item * [< `Interpret | `OCaml | `C | `Python | `Java | `Jsoo ]) list
     * Nj.Expr.t =
   let build_dir = config.Cli.file.global.build_dir in
   let item_exec_target ?backends:explicit_backends it =
@@ -957,7 +960,7 @@ let run_targets
       let code, lines = Clerk_cli.run_command_line ~quiet cmd in
       if code <> 0 && quiet then List.iter print_endline lines;
       test_target, if test then count_success item lines else code, 0
-    | (`C | `OCaml | `Python | `Java) as backend -> (
+    | (`C | `OCaml | `Python | `Java | `Jsoo) as backend -> (
       let link_cmd = linking_command ~build_dir ~backend ~info in
       let cmd = link_cmd item target in
       if cmd <> [] then (
@@ -1035,7 +1038,13 @@ let build_cmd : int Cmd.t =
       (ninja_flags : string list)
       trace =
     let backends =
-      if backends = [] then [`OCaml; `C; `Python; `Java] else backends
+      if backends = [] then
+        List.sort_uniq compare
+          ([`OCaml; `C; `Python; `Java]
+          @ List.map
+              (fun bk -> config_backend (Clerk_backend.id bk))
+              (target_backends config.Cli.file.targets))
+      else backends
     in
     let config =
       if build_objects then { config with Cli.include_objects = true }
@@ -1262,7 +1271,7 @@ let clean_cmd =
 let test_cmd =
   let run
       (config, target_args)
-      (backends : [ `Interpret | `OCaml | `C | `Python | `Java ] list)
+      (backends : [ `Interpret | `OCaml | `C | `Python | `Java | `Jsoo ] list)
       (reset_test_outputs : bool)
       verbosity
       (report_format : [ `Terminal | `JUnitXML | `VSCodeJSON ])
